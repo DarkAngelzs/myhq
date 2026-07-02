@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HQ Видеочат по кодам</title>
+    <!-- Подключаем официальную библиотеку Jitsi Meet для максимального качества связи -->
+    <script src="https://jit.si"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background: #121214; color: #ffffff; display: flex; flex-direction: column; height: 100vh; justify-content: center; align-items: center; }
+        
+        /* Стили для главного меню */
+        .welcome-container { background: #1a1a1e; padding: 40px; border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); text-align: center; max-width: 450px; width: 90%; }
+        h1 { font-size: 24px; margin-bottom: 25px; color: #4f46e5; }
+        p { font-size: 14px; color: #a1a1aa; margin-bottom: 20px; }
+        .btn { display: block; width: 100%; padding: 14px; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.2s; margin-bottom: 15px; }
+        .btn-primary { background: #4f46e5; color: white; }
+        .btn-primary:hover { background: #4338ca; }
+        .btn-secondary { background: #27272a; color: #e4e4e7; border: 1px solid #3f3f46; }
+        .btn-secondary:hover { background: #3f3f46; }
+        .input-field { display: block; width: 100%; padding: 14px; border: 1px solid #3f3f46; background: #27272a; color: white; border-radius: 8px; font-size: 16px; margin-bottom: 15px; text-align: center; }
+        .input-field:focus { border-color: #4f46e5; outline: none; }
+        .divider { margin: 15px 0; color: #71717a; font-size: 14px; }
+        
+        /* Стили для зоны видеозвонка */
+        #meet-zone { display: none; width: 100%; height: 100vh; background: #000; position: relative; }
+        #jitsi-container { width: 100%; height: 100%; }
+        #leave-btn { position: absolute; top: 20px; left: 20px; z-index: 10; background: #ef4444; padding: 10px 20px; font-size: 14px; }
+        #leave-btn:hover { background: #dc2626; }
+    </style>
+</head>
+<body>
+
+    <!-- ОКНО АВТОРИЗАЦИИ / ВХОДА -->
+    <div id="welcome-zone" class="welcome-container">
+        <h1>HQ Видеосвязь</h1>
+        <p>Создайте новую комнату или введите код существующей для подключения в максимальном качестве.</p>
+        
+        <!-- Блок создания комнаты -->
+        <button class="btn btn-primary" onclick="createNewRoom()">Создать новую комнату</button>
+        
+        <div class="divider">или</div>
+        
+        <!-- Блок подключения по коду -->
+        <input type="text" id="room-code-input" class="input-field" placeholder="Введите код комнаты (например: room-a7b2)">
+        <button class="btn btn-secondary" onclick="joinRoomByCode()">Войти по коду</button>
+    </div>
+
+    <!-- ЗОНА САМОГО ВИДЕОЗВОНКА -->
+    <div id="meet-zone">
+        <button class="btn btn-primary" id="leave-btn" onclick="exitConference()">Выйти из комнаты</button>
+        <div id="jitsi-container"></div>
+    </div>
+
+    <script>
+        let jitsiApi = null;
+
+        // Функция генерации случайного красивого ID для комнаты
+        function generateRandomCode() {
+            return 'room-' + Math.random().toString(36).substring(2, 8);
+        }
+
+        // 1. ПЕРВЫЙ ЧЕЛОВЕК: Создание комнаты
+        function createNewRoom() {
+            const newCode = generateRandomCode();
+            // Показываем создателю код, чтобы он переслал его другу
+            alert("Комната создана!\n\nПередайте этот КОД второму человеку: " + newCode);
+            startConference(newCode);
+        }
+
+        // 2. ВТОРОЙ ЧЕЛОВЕК: Вход по коду
+        function joinRoomByCode() {
+            const code = document.getElementById('room-code-input').value.trim();
+            if (!code) {
+                alert("Пожалуйста, введите код комнаты!");
+                return;
+            }
+            startConference(code);
+        }
+
+        // Главная функция запуска высококачественной видеосвязи
+        function startConference(roomName) {
+            // Переключаем интерфейс с меню на видеозвонок
+            document.getElementById('welcome-zone').style.display = 'none';
+            document.getElementById('meet-zone').style.display = 'block';
+
+            const domain = "meet.jit.si";
+            const options = {
+                roomName: roomName,
+                width: '100%',
+                height: '100%',
+                parentNode: document.querySelector('#jitsi-container'),
+                configOverwrite: {
+                    startWithAudioMuted: false,
+                    startWithVideoMuted: false,
+                    // Настройки принудительного МАКСИМАЛЬНОГО качества видео (Full HD 1080p)
+                    resolution: 1080,
+                    constraints: {
+                        video: {
+                            height: { ideal: 1080, max: 1080, min: 720 },
+                            width: { ideal: 1920, max: 1920, min: 1280 }
+                        }
+                    },
+                    // Включаем максимальный битрейт для кристального звука и видео
+                    videoQuality: {
+                        disabledCodec: 'H264', // Использование более современного кодека VP8/VP9 для четкости
+                        preferredCodec: 'VP9'
+                    },
+                    disableDeepLinking: true, // Чтобы не просило скачать приложение на телефонах
+                },
+                interfaceConfigOverwrite: {
+                    // Оставляем только нужные кнопки управления (микрофон, камера, экран, чат)
+                    TOOLBAR_BUTTONS: [
+                        'microphone', 'camera', 'desktop', 'chat', 'fullscreen', 
+                        'hangup', 'videoquality', 'tileview', 'mute-everyone'
+                    ],
+                    SHOW_JITSI_WATERMARK: false, // Убираем водяные знаки, где это возможно
+                }
+            };
+            
+            // Инициализируем звонок
+            jitsiApi = new JitsiMeetExternalAPI(domain, options);
+        }
+
+        // Функция выхода из конференции обратно в меню
+        function exitConference() {
+            if (jitsiApi) {
+                jitsiApi.dispose();
+            }
+            document.getElementById('meet-zone').style.display = 'none';
+            document.getElementById('welcome-zone').style.display = 'block';
+            document.getElementById('room-code-input').value = '';
+        }
+    </script>
+</body>
+</html>
